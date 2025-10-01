@@ -12,9 +12,7 @@ import cors from 'cors';
 import { pool } from './db.js';
 import dotenv from 'dotenv';
 
-// Cargar las variables de entorno desde el archivo .env
 dotenv.config();
-
 
 const app = express();
 // Configuración específica de CORS
@@ -31,63 +29,59 @@ app.use(compartirproyectosrouter);
 const server = http.createServer(app);
 const io = new SocketServer(server, {
   cors: {
-        origin: ["http://localhost:5173"],
-        //origin: ["https://diagramadordeclase.netlify.app"],
+        //origin: ["http://localhost:5173"],
+        origin: ["https://diagramadordeclasesia.netlify.app"],
    
   }
 });
 
-const connectedUsersInBoard = {};  // Estructura: { boardId: [userId1, userId2, ...] }
+const connectedUsersInBoard = {};
 
 io.on('connection', (socket) => {
 
-// Cuando un usuario se une a un board
+
 socket.on('joinBoard', ({ boardId, userId }) => {
   socket.join(boardId);
   console.log(`Usuario ${userId} (${socket.id}) se ha unido al board ${boardId}`);
   
-    // Almacena el userId y boardId en el socket
     socket.userId = userId;
     socket.boardId = boardId;
 
-  // Inicializa la lista de usuarios conectados al board si no existe
   if (!connectedUsersInBoard[boardId]) {
     connectedUsersInBoard[boardId] = [];
   }
 
-  // Añade el usuario a la lista si no está ya conectado
   if (!connectedUsersInBoard[boardId].includes(userId)) {
     connectedUsersInBoard[boardId].push(userId);
   }
 
-  // Emitir la lista de usuarios conectados al board
+
   io.to(boardId).emit('clientsInBoard', connectedUsersInBoard[boardId]);
 });
 
-// Cuando un usuario sale del board
 socket.on('leaveBoard', ({ boardId, userId }) => {
   console.log(`Cliente ${socket.id} se está desconectando del board ${boardId}`);
   
-  // Verifica si hay usuarios conectados en el board y elimina al usuario que se va
+  
   if (connectedUsersInBoard[boardId]) {
     connectedUsersInBoard[boardId] = connectedUsersInBoard[boardId].filter(id => id !== userId);
     
-    // Emitir la lista actualizada de usuarios conectados al board
+    
     io.to(boardId).emit('clientsInBoard', connectedUsersInBoard[boardId]);
-    socket.leave(boardId); // Sale del board
+    socket.leave(boardId);
   }
 
-  // Confirmamos que el cliente se ha desconectado del board
+  
   socket.emit('leftBoard');
 });
 
   
   
-    // Recibir el evento del nodo movido
+   
     socket.on('nodeMoved', async(data) => {
       console.log('Nodo movido:', data);
       
-      // Emitir la actualización a todos los clientes conectados
+     
       socket.broadcast.emit('updateNodePosition', data);
 
       try {
@@ -105,7 +99,7 @@ socket.on('leaveBoard', ({ boardId, userId }) => {
     });
 
 
-     // Recibir el evento del nodo creado
+  
      socket.on('nodeCreated', async(data) => {
       console.log('Nodo creado:', data);
       socket.broadcast.emit('updateNodeCreated', data);
@@ -123,7 +117,7 @@ socket.on('leaveBoard', ({ boardId, userId }) => {
           data.methods, 
           data.typeclass, 
           data.proyecto_id, 
-          data.category ? data.category : "",  // Asignar cadena vacía si category es null
+          data.category ? data.category : "",  
           data.padres ? data.padres :[],
         ];
     
@@ -135,12 +129,9 @@ socket.on('leaveBoard', ({ boardId, userId }) => {
       
     });
 
-
-      // Escuchar el evento 'crearEnlace'
   socket.on('LinkCreated', async(nuevoEnlace) => {
     
     console.log(nuevoEnlace);
-    // Emitir el nuevo enlace a todos los clientes conectados (broadcast)
     socket.broadcast.emit('updateLinkCreated', nuevoEnlace);
     try {
       const queryText = `
@@ -156,7 +147,7 @@ socket.on('leaveBoard', ({ boardId, userId }) => {
         nuevoEnlace.centerLabel, 
         nuevoEnlace.relationshipType, 
         nuevoEnlace.labelKeys ? nuevoEnlace.labelKeys:[],     
-        nuevoEnlace.category ? nuevoEnlace.category : "",  // Si category es null, usa "".
+        nuevoEnlace.category ? nuevoEnlace.category : "", 
         nuevoEnlace.proyecto_id
       ];
       
@@ -171,10 +162,10 @@ socket.on('leaveBoard', ({ boardId, userId }) => {
 
 
 
-     // Escuchar cuando se renombra un nodo
+   
   socket.on('nodeRenamed', async(data) => {
     console.log('Nodo renombrado:', data);
-    // Emitir la actualización de el cualquier campo de el nodo a todos los demás clientes
+    
     socket.broadcast.emit('updateNodeName', data);
     try {
       const queryText = `
@@ -191,10 +182,10 @@ socket.on('leaveBoard', ({ boardId, userId }) => {
   });
 
 
-     // Escuchar cuando se renombra un nodo
+ 
      socket.on('linkRenamed', async(data) => {
       console.log('link renombrado:', data);
-      // Emitir la actualización de los label de los links a todos los demás clientes
+      
       socket.broadcast.emit('updatelinkName', data);
       try {
         const queryText = `
@@ -211,10 +202,10 @@ socket.on('leaveBoard', ({ boardId, userId }) => {
     });
 
 
-       // Escuchar cuando se elimina un nodo
+    
        socket.on('nodeDeleted', async(data) => {
         console.log('nodo eliminado:', data);
-        // Emitir la actualización de los label de los links a todos los demás clientes
+       
         socket.broadcast.emit('updateNodeDeleted', data);
         try {
           const queryText = 'DELETE FROM nodos WHERE key = $1';
@@ -227,10 +218,10 @@ socket.on('leaveBoard', ({ boardId, userId }) => {
 
 
       
-       // Escuchar cuando se elimina un nodo
+       
        socket.on('LinkDeleted', async(data) => {
         console.log('link eliminado:', data);
-        // Emitir la actualización de los label de los links a todos los demás clientes
+        
         socket.broadcast.emit('updateLinkDeleted', data);
         try {
           const queryText = 'DELETE FROM enlaces WHERE from_node = $1 AND to_node = $2';
@@ -251,14 +242,12 @@ socket.on('leaveBoard', ({ boardId, userId }) => {
     socket.on('disconnect', () => {
       console.log('User disconnected');
   
-      // Asegúrate de que userId y boardId están definidos
-      const { boardId, userId } = socket; // Ahora deberían estar disponibles
+      const { boardId, userId } = socket; 
     
-      // Eliminar al usuario de la lista de usuarios conectados al board
+      
       if (boardId && userId && connectedUsersInBoard[boardId]) {
         connectedUsersInBoard[boardId] = connectedUsersInBoard[boardId].filter(id => id !== userId);
         
-        // Emitir la lista actualizada de usuarios conectados al board
         io.to(boardId).emit('clientsInBoard', connectedUsersInBoard[boardId]);
         
         console.log(`Usuario ${userId} (${socket.id}) se ha desconectado del board ${boardId}`);
